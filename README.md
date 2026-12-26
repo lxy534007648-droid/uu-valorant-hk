@@ -1,5 +1,11 @@
 # UU 港服选线助手 · Valorant
 
+**[直接下载 Windows x64 版（EXE）](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/download/v3.1.2/UUHK-3.1.2-win-x64.exe)** · [版本说明与校验值](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/tag/v3.1.2) · **[提交 Bug 报告](https://github.com/lxy534007648-droid/uu-valorant-hk/issues/new?template=bug_report.yml)** · [查看已有问题](https://github.com/lxy534007648-droid/uu-valorant-hk/issues)
+
+**普通用户只需下载 `UUHK-3.1.2-win-x64.exe`，无需编译。** 请先确认已安装兼容的网易 UU 与命令行组件，登录并启用 AI 连接。将 Valorant 国际服卡片放在首页第一排，在游戏关闭时双击 EXE。程序需要管理员权限，当前版本未签名。下文的 C# 编译器仅用于自行构建。
+
+反馈会公开显示在 GitHub Issues 中。提交前请遮住截图或日志中的账号、个人路径、IP 地址和令牌。
+
 在 Windows 上启动网易 UU，读取本轮「中国香港」节点列表，从明确显示 **0% 丢包** 的线路中选择最低延迟节点。并列时取列表中的第一条。既可以只预览，也可以选中节点并提交加速。
 
 **V3.1.2** · Windows x64 · C# / .NET Framework · [MIT](LICENSE)
