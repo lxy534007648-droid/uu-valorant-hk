@@ -5,6 +5,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Threading;
 using System.Windows.Forms;
+using System.Runtime.InteropServices;
 
 partial class UUControl
 {
@@ -44,7 +45,7 @@ partial class UUControl
             using (var icon = new NotifyIcon())
             {
                 icon.Icon = warning ? SystemIcons.Warning : SystemIcons.Information;
-                icon.Text = "无畏契约港服一键加速 V3.1.2";
+                icon.Text = "无畏契约港服一键加速 V3.2 自适应版";
                 icon.Visible = true;
                 icon.ShowBalloonTip(3500, title, msg.Length > 140 ? msg.Substring(0, 138) + "…" : msg, warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 var sw = Stopwatch.StartNew();
@@ -100,21 +101,23 @@ partial class UUControl
     static void LaunchUU()
     {
         NoGame();
-        Need(File.Exists(Launcher), "找不到本机的网易 UU 启动器。");
-        using (var h = System.Security.Cryptography.SHA256.Create())
-        using (var file = File.OpenRead(Launcher))
-            Need(BitConverter.ToString(h.ComputeHash(file)).Replace("-", "") == "EC79A1FF2482C841E8DABFE8E774BF217047CBF1C680A8460787036EB477642C", "网易 UU 启动程序已变更，未执行。");
+        string launcher = HK.Install.Launcher(installRoot);
         if (Instance("uu") != 0 || Instance("uu_launcher") != 0)
             return;
-        NoGame();
-        fresh = true;
-        lastLaunch = elapsed.ElapsedMilliseconds;
-        launches++;
-        Stage("调用网易 UU 启动器，第 " + launches + " 次。");
-        using (var u = Process.Start(new ProcessStartInfo { FileName = Launcher, WorkingDirectory = Path.GetDirectoryName(Launcher), UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden, CreateNoWindow = true }))
+        using (HK.Install.Open(launcher, HK.Install.Role.Launcher))
         {
-            Need(u != null, "启动器未启动。");
-            Mark("启动器进程 " + u.Id);
+            NoGame();
+            if (Instance("uu") != 0 || Instance("uu_launcher") != 0)
+                return;
+            fresh = true;
+            lastLaunch = elapsed.ElapsedMilliseconds;
+            launches++;
+            Stage("已验证网易 UU 启动器 " + FileVersionInfo.GetVersionInfo(launcher).FileVersion + "，第 " + launches + " 次启动。");
+            using (var u = Process.Start(new ProcessStartInfo { FileName = launcher, WorkingDirectory = installRoot, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden, CreateNoWindow = true }))
+            {
+                Need(u != null, "启动器未启动。");
+                Mark("启动器进程 " + u.Id);
+            }
         }
     }
 
@@ -132,6 +135,70 @@ partial class UUControl
     {
         IntPtr result;
         return window != IntPtr.Zero && PID(window) == id && SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 3, 240, out result) != IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetWindow(IntPtr h, uint command);
+
+    // The update notes dialog is modal. Never click a generic "OK": check the
+    // signed process, owner, window class, geometry and the two static captions.
+    static string NoticePattern(IntPtr popup)
+    {
+        using (var image = new Bitmap(472, 305))
+        using (var g = Graphics.FromImage(image))
+        {
+            var dc = g.GetHdc();
+            try { if (!PrintWindow(popup, dc, 2)) return ""; }
+            finally { g.ReleaseHdc(dc); }
+            var mask = new List<byte>();
+            foreach (var r in new[] { new Rectangle(140, 35, 192, 24), new Rectangle(208, 255, 64, 24) })
+                for (int y = r.Top; y < r.Bottom; y++)
+                    for (int x = r.Left; x < r.Right; x++)
+                        mask.Add((byte)(image.GetPixel(x, y).R > 150 ? 1 : 0));
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(mask.ToArray())).Replace("-", "");
+        }
+    }
+
+    const string UpdatePattern = "DC69ECD085760CB14999B692405086C20ADCC0F6040269CBAFDE5D3163052E97";
+    static bool IsUpdateNotice(bool owned, string cls, int width, int height, string pattern)
+    {
+        return owned && cls == "UPDATETIP" && width == 472 && height == 305 && pattern == UpdatePattern;
+    }
+
+    static bool MatchUpdateNotice(IntPtr h)
+    {
+        RECT r;
+        if (h == IntPtr.Zero || PID(h) != client || !IsWindowVisible(h) || !IsWindowEnabled(h)
+            || !GetWindowRect(h, out r) || GetWindow(h, 4) != main || IsWindowEnabled(main)) return false;
+        var cls = new System.Text.StringBuilder(100);
+        GetClassName(h, cls, 100);
+        return IsUpdateNotice(PID(main) == client, cls.ToString(), r.r - r.l, r.b - r.t, NoticePattern(h));
+    }
+
+    static bool closedUpdate;
+    static void WaitForHome()
+    {
+        if (IsWindowEnabled(main)) return;
+        Report(0, "正在检查 UU 提示窗口", "仅识别已完成升级的提示");
+        for (int i = 0; i < (fresh ? 60 : 16); i++)
+        {
+            NoGame();
+            Need(PID(main) == client && Window("UUMAINFORMV40") == main, "UU 窗口发生变化。");
+            if (IsWindowEnabled(main)) return;
+            var h = Window("UPDATETIP");
+            if (!closedUpdate && MatchUpdateNotice(h) && Released())
+            {
+                Wait(95);
+                NoGame();
+                if (!MatchUpdateNotice(h) || Window("UPDATETIP") != h) continue;
+                closedUpdate = true;
+                Need(PostMessage(h, 16, IntPtr.Zero, IntPtr.Zero), "请手动关闭 UU 更新说明。");
+                Stage("已识别 UU 升级完成提示，发送一次关闭请求。");
+            }
+            Wait(100);
+        }
+        Need(IsWindowEnabled(main), "请先处理 UU 弹窗，回到首页后再试。");
     }
 
     static void Boot()

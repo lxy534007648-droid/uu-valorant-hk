@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Reflection;
+using Install = HK.Install;
 
 partial class UUControl
 {
@@ -98,8 +99,62 @@ partial class UUControl
         return b;
     }
 
+    static void TestInstall()
+    {
+        const string root = @"D:\Games\NetEase UU";
+        const string vendor = "NetEase (Hangzhou) Network Co., Ltd";
+        Pass(Install.RootFromIcon("\"" + root + "\\uu_launcher.exe\",0") == root, "registered quoted icon with spaces");
+        Pass(Install.RootFromIcon(root + @"\uu_launcher.exe") == root, "unquoted machine registration");
+        Pass(Install.RootFromIcon(root + @"\something.exe") == null, "unrelated registry icon");
+        Pass(Install.RootFromIcon(root + @"\uu_launcher.exe --switch") == null, "command argument rejected");
+        Pass(Install.ClientPath(root, root + @"\5266\uu.exe"), "old build folder");
+        Pass(Install.ClientPath(root, root + @"\5268\uu.exe"), "new build folder");
+        Pass(Install.ClientPath(root, root + @"\6.91.3.100\UU.EXE"), "future dotted build");
+        Pass(Install.ClientPath(root, root + @"\8901\uu.exe"), "future numeric build");
+        Pass(Install.ClientPath(root, root + @"\uu.exe"), "flat installation");
+        Pass(!Install.ClientPath(root, root + @"2\5268\uu.exe"), "sibling installation rejected");
+        Pass(!Install.ClientPath(root, root + @"\..\5268\uu.exe"), "traversal rejected");
+        Pass(!Install.ClientPath(root, root + @"\temp\uu.exe"), "unexpected subfolder rejected");
+        Pass(!Install.ClientPath(root, root + @"\5268\other.exe"), "unexpected binary rejected");
+        Pass(!Install.ClientPath(root, @"\\server\UU\5268\uu.exe"), "network path rejected");
+        Pass(!Install.ClientPath(root, root + @"\uu.exe:extra"), "alternate stream rejected");
+        Pass(Install.Identity(Install.Role.Client, vendor, "UU加速器", "uu.exe"), "client identity");
+        Pass(Install.Identity(Install.Role.Launcher, vendor, "UU加速器", "launcher.exe"), "launcher identity");
+        Pass(Install.Identity(Install.Role.Cli, vendor, "UU CLI", "uu_cli.exe"), "CLI identity");
+        Pass(!Install.Identity(Install.Role.Client, vendor + " X", "UU加速器", "uu.exe"), "no publisher prefix matching");
+        Pass(!Install.Identity(Install.Role.Client, vendor, "UU加速器", "launcher.exe"), "role mismatch");
+        Pass(!Install.Identity(Install.Role.Client, vendor, "Other", "uu.exe"), "wrong product");
+        Pass(IsUpdateNotice(true, "UPDATETIP", 472, 305, UpdatePattern), "known update notes only");
+        Pass(!IsUpdateNotice(false, "UPDATETIP", 472, 305, UpdatePattern), "wrong owner");
+        Pass(!IsUpdateNotice(true, "LOGIN", 472, 305, UpdatePattern), "other modal");
+        Pass(!IsUpdateNotice(true, "UPDATETIP", 472, 307, UpdatePattern), "different dialog layout");
+        Pass(!IsUpdateNotice(true, "UPDATETIP", 472, 305, ""), "unrecognized update prompt");
+        Rejected(() => { using (Install.Open(Assembly.GetExecutingAssembly().Location, Install.Role.Client)) {} }, "unsigned file rejected");
+    }
+
+    public static int VerifyInstallation()
+    {
+        string root = Install.Root();
+        using (var f = Install.Open(Install.Launcher(root), Install.Role.Launcher))
+            Console.WriteLine("Launcher " + System.Diagnostics.FileVersionInfo.GetVersionInfo(f.Name).FileVersion);
+        using (var f = HK.LocalUU.OpenCli())
+            Console.WriteLine("CLI " + System.Diagnostics.FileVersionInfo.GetVersionInfo(f.Name).FileVersion);
+        int count = 0;
+        foreach (var dir in Directory.GetDirectories(root).Concat(new[] { root }))
+        {
+            string file = Path.Combine(dir, "uu.exe");
+            if (!Install.ClientPath(root, file) || !File.Exists(file)) continue;
+            using (Install.Open(file, Install.Role.Client))
+                Console.WriteLine("Client " + System.Diagnostics.FileVersionInfo.GetVersionInfo(file).FileVersion);
+            count++;
+        }
+        Need(count > 0, "No compatible installed client");
+        return 0;
+    }
+
     public static int VerifyOffline()
     {
+        TestInstall();
         InitTags();
         Pass(ShouldReopen(true, 0, -1, 6000, false), "reopen empty first screen");
         Pass(!ShouldReopen(true, 0, -1, 6000, true), "only one reopen");
@@ -197,6 +252,13 @@ partial class UUControl
                 using (var b = s.View())
                 using (var g = Graphics.FromImage(b))
                 {
+                    var go = symbols["go"];
+                    g.FillRectangle(Brushes.Gray, go.x, go.y + shift, go.w, go.h);
+                }
+                Pass(p.Check() && !p.At("go", 23), "missing button blocks acceleration " + shift);
+                using (var b = s.View())
+                using (var g = Graphics.FromImage(b))
+                {
                     g.FillRectangle(Brushes.Gray, 540, 90 + shift, 155, 42);
                 }
 
@@ -211,11 +273,12 @@ partial class UUControl
 
 class VerifyV3
 {
-    static int Main()
+    static int Main(string[] args)
     {
         try
         {
-            return UUControl.VerifyOffline();
+            if (args.Length == 1 && args[0] == "--installed") return UUControl.VerifyInstallation();
+            return args.Length == 0 ? UUControl.VerifyOffline() : 7;
         }
         catch (Exception e)
         {

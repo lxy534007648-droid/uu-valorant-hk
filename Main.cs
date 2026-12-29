@@ -10,9 +10,9 @@ using System.Diagnostics;
 using System.Text;
 using System.Linq;
 
-[assembly: AssemblyTitle("无畏契约港服一键加速 V3.1.2")]
+[assembly: AssemblyTitle("无畏契约港服一键加速 V3.2 自适应版")]
 [assembly: AssemblyDescription("按本轮节点页选出显示零丢包的最低延迟线路")]
-[assembly: AssemblyVersion("3.1.2.0")]
+[assembly: AssemblyVersion("3.2.0.0")]
 partial class UUControl
 {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -372,7 +372,7 @@ partial class UUControl
     }
 
     static int client;
-    const string expected = @"C:\Program Files (x86)\Netease\UU\5266\uu.exe";
+    static string installRoot;
     static readonly HK.LocalUU api = new HK.LocalUU();
     static bool preview, already, submitted, completed;
     static Stopwatch elapsed = Stopwatch.StartNew();
@@ -382,11 +382,16 @@ partial class UUControl
         try
         {
             Need(ps.Length == 1, "请先启动并登录 UU，只保留一个客户端。");
-            Need(ps[0].MainModule.FileName.Equals(expected, StringComparison.OrdinalIgnoreCase), "UU 安装路径或版本变更，未执行。");
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-            using (var src = File.OpenRead(expected))
-                Need(BitConverter.ToString(sha.ComputeHash(src)).Replace("-", "") == "4A269A3E048A72B1E486E0190E9C372B1ECF2B1D323551E2C0E3927E8A6EB3B3", "UU 客户端已更新，需重新验证界面。");
-            owner = client = ps[0].Id;
+            string file = ps[0].MainModule.FileName;
+            Need(HK.Install.ClientPath(installRoot, file), "运行中的 UU 与安装目录不符，已停止。");
+            using (HK.Install.Open(file, HK.Install.Role.Client))
+            {
+                Need(!ps[0].HasExited && ps[0].Id == Instance("uu"), "UU 进程已变化，请稍后重试。");
+                owner = client = ps[0].Id;
+                var version = FileVersionInfo.GetVersionInfo(file).FileVersion;
+                Stage("已验证网易 UU " + version + "，正在检查窗口和布局。");
+                Report(0, "正在检查 UU 界面", "已验证网易签名    ·    " + version);
+            }
         }
         finally
         {
@@ -406,11 +411,12 @@ partial class UUControl
     }
 
     static bool fresh;
-    const string Launcher = @"C:\Program Files (x86)\Netease\UU\uu_launcher.exe";
     static void CheckClient()
     {
         if (!preview)
             NoGame();
+        Report(0, "正在识别网易 UU", "查找安装位置，核对网易数字签名");
+        installRoot = HK.Install.Root();
         Boot();
         if (check == null)
             throw new InvalidOperationException("本轮未开始状态查询。");
@@ -575,6 +581,7 @@ partial class UUControl
         do
         {
             CheckWhenReady();
+            WaitForHome();
             using (var b = Frame(main, false))
                 dx = Card(b);
             if (dx >= 0)
@@ -602,6 +609,7 @@ partial class UUControl
         dlg = Window("UUZONENODE");
         Need(main != IntPtr.Zero && dlg == IntPtr.Zero, "请先关闭 UU 已打开的区服选择框。");
         NoGame();
+        WaitForHome();
         Need(!GameForeground() && !ActiveUU(), "UU 有其他弹窗或游戏正在运行，未操作。");
         Report(0, "正在打开港服节点列表", "定位 Valorant 国际服，核对中国香港区服");
         Mark("UU 主窗口处于前台=" + (GetForegroundWindow() == main) + "，本轮允许正常切换窗口。");
@@ -634,10 +642,11 @@ partial class UUControl
 
         for (int t = 0; t < (fresh ? 120 : 6) && !ValidUUWindow(main, false); t++)
         {
+            WaitForHome();
             Wait(100);
         }
 
-        Need(ValidUUWindow(main, false) && !ActiveUU(), "UU 有其他弹窗或界面不可用。");
+        Need(ValidUUWindow(main, false) && !ActiveUU(), "请先处理 UU 弹窗，确认回到首页后再试。");
         OpenPage();
     }
 
@@ -871,6 +880,7 @@ partial class UUControl
         Safety();
         Need(target.name == best.name && target.ms == best.ms && target.zero, "复核数据变化，未启动。");
         Mark("已回到 " + target.name + " 且复核为 " + target.ms + " ms，0% 丢包。累计 " + elapsed.ElapsedMilliseconds + " ms。");
+        Need(p.Check() && (already || p.At("go", 23)), "未识别港服页或加速按钮，可能需要适配新版界面。");
         if (preview)
         {
             AwaitStatus();
@@ -886,7 +896,7 @@ partial class UUControl
         CanStart();
         Safety();
         s.Update(2);
-        Need(p.Check(), "区服重新校验失败。");
+        Need(p.Check() && p.At("go", 23), "区服或加速按钮已变化。");
         var row = p.Rows().FirstOrDefault(r => r.Key == target.Key && r.zero && r.ms == target.ms && r.y == target.y);
         Need(row != null, "目标行已变化。");
         if (!row.selected)
@@ -936,7 +946,7 @@ partial class UUControl
             {
                 w.AutoFlush = true;
                 Console.SetOut(w);
-                Stage("无畏契约港服 V3.1.2 " + (preview ? "预览" : "双击选线") + " " + DateTime.Now.ToString("yyyy-MM-dd"));
+                Stage("无畏契约港服 V3.2 自适应版 " + (preview ? "预览" : "双击选线") + " " + DateTime.Now.ToString("yyyy-MM-dd"));
                 try
                 {
                     CheckClient();

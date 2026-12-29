@@ -1,35 +1,40 @@
 # UU 港服选线助手 · Valorant
 
-**[直接下载 Windows x64 版（EXE）](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/download/v3.1.2/UUHK-3.1.2-win-x64.exe)** · [版本说明与校验值](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/tag/v3.1.2) · **[提交 Bug 报告](https://github.com/lxy534007648-droid/uu-valorant-hk/issues/new?template=bug_report.yml)** · [查看已有问题](https://github.com/lxy534007648-droid/uu-valorant-hk/issues)
+**[直接下载 Windows x64 版（EXE）](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/download/v3.2.0/UUHK-3.2.0-win-x64.exe)** · [版本说明与校验值](https://github.com/lxy534007648-droid/uu-valorant-hk/releases/tag/v3.2.0) · **[提交 Bug 报告](https://github.com/lxy534007648-droid/uu-valorant-hk/issues/new?template=bug_report.yml)** · [查看已有问题](https://github.com/lxy534007648-droid/uu-valorant-hk/issues)
 
-**普通用户只需下载 `UUHK-3.1.2-win-x64.exe`，无需编译。** 请先确认已安装兼容的网易 UU 与命令行组件，登录并启用 AI 连接。将 Valorant 国际服卡片放在首页第一排，在游戏关闭时双击 EXE。程序需要管理员权限，当前版本未签名。下文的 C# 编译器仅用于自行构建。
+**普通用户只需下载 `UUHK-3.2.0-win-x64.exe`，无需编译。** 请先确认已安装兼容的网易 UU 与命令行组件，登录并启用 AI 连接。将 Valorant 国际服卡片放在首页第一排，在游戏关闭时双击 EXE。程序需要管理员权限，当前版本未签名。下文的 C# 编译器仅用于自行构建。
 
 反馈会公开显示在 GitHub Issues 中。提交前请遮住截图或日志中的账号、个人路径、IP 地址和令牌。
 
 在 Windows 上启动网易 UU，读取本轮「中国香港」节点列表，从明确显示 **0% 丢包** 的线路中选择最低延迟节点。并列时取列表中的第一条。既可以只预览，也可以选中节点并提交加速。
 
-**V3.1.2** · Windows x64 · C# / .NET Framework · [MIT](LICENSE)
+**V3.2 自适应版** · Windows x64 · C# / .NET Framework · [MIT](LICENSE)
 
 ![启动、测速、选线、确认连接和结果窗口示例](preview.png)
 
 ## 先确认兼容性
 
-这是独立的社区工具，与网易、Riot Games 无隶属关系。它依赖指定版本的 UU 桌面界面和本机命令行组件，版本不匹配时会停止。仓库不附带 UU、游戏客户端、登录信息或第三方命令行程序。
+这是独立的社区工具，与网易、Riot Games 无隶属关系。V3.2 通过安装记录和运行进程识别 UU，兼容保持原有界面、组件身份和命令行格式的小版本更新。仓库不附带 UU、游戏客户端、登录信息或第三方命令行程序。
 
 | 项目 | 需要的条件 |
 | --- | --- |
-| 运行环境 | Windows x64，已测试 Windows 11。使用 .NET Framework 4.8 和 64 位 C# 编译器 |
-| UU 客户端 | 已适配 6.26.2.100，构建目录为 `5266`。默认位置为 `C:\Program Files (x86)\Netease\UU` |
-| 本机查询 | 在 UU 中登录并启用 AI 连接。需要兼容的网易 `uu-cli.exe`，程序会验证文件版本 |
+| 运行环境 | Windows x64，已测试 Windows 11。运行需要 .NET Framework 4.8。自行构建时另需 64 位 C# 编译器 |
+| UU 客户端 | 实测 6.27.1.110（`5268`）。优先读取本机安装记录，默认位置为 `C:\Program Files (x86)\Netease\UU` |
+| 本机查询 | 在 UU 中登录并启用 AI 连接。需要兼容的网易 `uu-cli.exe`，程序会验证网易签名和组件身份 |
 | 游戏卡片 | 将 **Valorant 国际服** 放在 UU 首页第一排。保留默认窗口尺寸，关闭手动打开的区服选择框 |
 | 运行时机 | 启动游戏之前使用。已有加速任务时不会主动断开或切换线路 |
 
-程序会从以下位置寻找配套命令行工具，文件校验值见 [UUStatus.cs](UUStatus.cs)。
+程序依次检查以下两个位置的命令行组件。
 
 - `%APPDATA%\Netease\UU\netease-uu-booster\bin\uu-cli.exe`
 - `%USERPROFILE%\.codex\skills\netease-uu-booster\bin\uu-cli.exe`
 
-UU 主程序与启动器的路径和校验值在 [Main.cs](Main.cs) 和 [Startup.cs](Startup.cs)。如果本机版本不同，请先核对客户端和界面变化，不建议直接删除校验逻辑。
+## 更新后如何识别 UU
+
+- 从 Windows 的本机卸载信息 `NeteaseGacc` 和标准安装位置找启动器。由网易启动器决定启用哪个构建，助手核对实际进程所在目录，支持根目录、数字或点分版本子目录。不会按目录大小猜选版本。
+- 使用 Windows Authenticode 核验本机文件，检查网易签名者、产品名和原始文件名。证书链验证使用本机缓存。路径包含重定向、签名无法验证或组件不匹配时停止。相关逻辑见 [UUInstall.cs](UUInstall.cs)。
+- 遇到已识别的“你的UU已升级至最新版本”提示时，核对弹窗归属、窗口类别、尺寸、标题和按钮特征，只发送一次关闭请求。其他弹窗请自行处理后再试。
+- 选线前核对 Valorant 和中国香港，提交前再次核对选中行及“立即加速”按钮。若新版调整了布局、签名主体、安装结构或查询接口，仍可能需要更新助手。工具不会自行下载安装新代码。
 
 ## 从源码构建
 
@@ -39,15 +44,17 @@ UU 主程序与启动器的路径和校验值在 [Main.cs](Main.cs) 和 [Startup
 .\build.ps1
 ```
 
-脚本先构建并运行 60 项离线检查。看到 `Passed 60` 后会生成 `bin\UUHK312.exe` 并输出 SHA-256。测试覆盖空闲状态、进程重启、窗口切换、空列表、区域识别、列表拼接和零丢包优先级。
+脚本先构建并运行 89 项离线检查。看到 `Passed 89` 后会生成 `bin\UUHK320.exe` 并输出 SHA-256。测试覆盖新旧版本路径、签名与组件身份、升级提示识别、空闲状态、进程重启、窗口切换、空列表、区域识别、列表拼接和零丢包优先级。
+
+可选运行 `.\bin\OfflineCheck.exe --installed`，仅检查本机安装目录及文件签名，不启动 UU。
 
 **第一次建议先预览。** 下列命令会视需要打开 UU、展开列表、读取测速并复核候选，不会点击「立即加速」。
 
 ```powershell
-Start-Process -FilePath .\bin\UUHK312.exe -ArgumentList '--preview'
+Start-Process -FilePath .\bin\UUHK320.exe -ArgumentList '--preview'
 ```
 
-确认预览结果后，直接双击 `bin\UUHK312.exe` 即可选线并加速。应用的 [清单](app.manifest) 请求管理员权限，以便与 UU 窗口交互。运行前请检查源码和构建脚本。工具不会启动游戏。
+确认预览结果后，直接双击 `bin\UUHK320.exe` 即可选线并加速。应用的 [清单](app.manifest) 请求管理员权限，以便与 UU 窗口交互。运行前请检查源码和构建脚本。工具不会启动游戏。
 
 ## 如何选线
 

@@ -10,7 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Globalization;
 using System.Web.Script.Serialization;
-using System.Security.Cryptography;
 using System.Reflection;
 using Json = System.Collections.Generic.Dictionary<string, object>;
 
@@ -118,9 +117,7 @@ namespace HK
 
     internal sealed class LocalUU : IClient
     {
-        const string Hash = "58A62076F5226A0DE7D394C99D7A2FDC55A2EF92AAFC826EE2CDF3F08AADE509";
         readonly Stopwatch clock = Stopwatch.StartNew();
-        string exe;
         public long Elapsed
         {
             get
@@ -158,7 +155,7 @@ namespace HK
             }
         }
 
-        static string Locate()
+        internal static FileStream OpenCli()
         {
             var paths = new[]
             {
@@ -169,15 +166,13 @@ namespace HK
             {
                 if (!File.Exists(f))
                     continue;
-                using (var sha = SHA256.Create())
-                using (var stream = File.OpenRead(f))
-                {
-                    if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") == Hash)
-                        return f;
-                }
+                try { return Install.Open(f, Install.Role.Cli); }
+                catch (InvalidOperationException) { }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
 
-            throw new Abort("未找到已确认的网易命令行版本，请检查 UU 的 AI 连接组件。");
+            throw new Abort("未找到签名及身份有效的网易 UU 命令行，请检查 AI 连接组件。");
         }
 
         internal static ProcessStartInfo Options(string path, string args)
@@ -224,17 +219,18 @@ namespace HK
 
         public Json Probe(string command, int pid, int timeout)
         {
-            if (exe == null)
-                exe = Locate();
             if (!Running)
                 throw new Abort("UU 客户端进程已退出。");
             if (command != "doctor" && command != "status --all")
                 throw new Abort("禁止其他命令");
             using (var p = new Process())
             {
-                p.StartInfo = Options(exe, command);
-                if (!p.Start())
-                    throw new Abort("无法调用网易 UU 命令行。");
+                using (var verified = OpenCli())
+                {
+                    p.StartInfo = Options(verified.Name, command);
+                    if (!p.Start())
+                        throw new Abort("无法调用网易 UU 命令行。");
+                }
                 var output = p.StandardOutput.ReadToEndAsync();
                 var err = p.StandardError.ReadToEndAsync();
                 var watch = Stopwatch.StartNew();
